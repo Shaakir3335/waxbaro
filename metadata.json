@@ -1,0 +1,6 @@
+{
+  "name": "Waxbaro",
+  "description": "Waxbaro — Learn. Teach. Grow. Custom online learning management system powered by Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

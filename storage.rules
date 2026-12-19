@@ -1,0 +1,66 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null &&
+        request.auth.token.get('email_verified', false) == true &&
+        request.auth.token.get('suspended', false) == false;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.get('admin', false) == true ||
+        request.auth.token.get('role', '') == 'admin'
+      );
+    }
+
+    function isValidImage() {
+      return request.resource.size > 0 &&
+        request.resource.size < 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(png|jpeg|webp)');
+    }
+
+    function isValidDocument() {
+      return request.resource.size > 0 &&
+        request.resource.size < 25 * 1024 * 1024 &&
+        request.resource.contentType.matches('(application/pdf|application/zip|text/plain|application/vnd.openxmlformats-officedocument.wordprocessingml.document)');
+    }
+
+    function isValidVideo() {
+      return request.resource.size > 0 &&
+        request.resource.size < 200 * 1024 * 1024 &&
+        request.resource.contentType.matches('video/(mp4|webm)');
+    }
+
+    match /thumbnails/{courseId}/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidImage();
+    }
+
+    match /avatars/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidImage();
+    }
+
+    match /signatures/{userId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin()) && isValidImage();
+    }
+
+    match /course-materials/{courseId}/{lessonId}/{fileName} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() && (isValidDocument() || isValidVideo());
+    }
+
+    match /submissions/{courseId}/{assignmentId}/{studentId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == studentId || isAdmin());
+      allow write: if isSignedIn() && request.auth.uid == studentId && isValidDocument();
+    }
+
+    match /certificates/{studentId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == studentId || isAdmin());
+      allow write: if isAdmin() && request.resource.contentType == 'application/pdf';
+    }
+  }
+}
